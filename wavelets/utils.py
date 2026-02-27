@@ -9,7 +9,8 @@ from tqdm import tqdm
 import h5py as h5
 import numpy as np
 from EggFileReader import EggFileReader
-from ssqueezepy import Wavelet
+from ssqueezepy import Wavelet, cwt, extract_ridges
+
 
 def retrieval(itr):
     path= '/gpfs/gibbs/pi/heeger/spreadsheetData/SpreadsheetRow51_UNetScattering_CCA/Trap_CCA_long_trap_44_UNetScattering_1/Trap_CCA_long_trap_44_UNetScattering_1/results/'
@@ -103,19 +104,19 @@ def visual(Wx, wavelet, w=10, units=1e6, fs=403e6, numticks=12, save=False):
     fig.colorbar(image, label="Amplitude")
     plt.show()
 
-def ridges_on_many(itr, path='data', units=1e6):
-    obj = list(os.scandir(data))
+def ridges_on_many(itr, path='data', units=1e6, magnitude=False, rel=False):
+    obj = list(os.scandir(path))
     if itr >= len(obj)//3 or itr <= 0:
-        itr = len(obj)//3:
+        itr = len(obj)//3
     
     units = 1e6 # except for ridge apparently
     
     error = np.zeros(itr-1)
     
     for i in range(1, itr): # to ignore python notebook
-        print(f"{i}/{length}")
+        print(f"{i}/{itr}")
         file_id = obj[i].name[2:-4]
-        metadata = utils.get_quantities('data/metadata_'+file_id+'.json')
+        metadata = get_quantities('data/metadata_'+file_id+'.json')
         fs = float(metadata[0]) * units
         start = metadata[1][0, 0]
         end = metadata[1][1, 0]
@@ -137,9 +138,13 @@ def ridges_on_many(itr, path='data', units=1e6):
         
         ridge = np.mean(ticks[ridge_idxs])*units*10 # for error
         actual = metadata[2]
+
+        if rel: denom=actual
+        else: denom=1
     
-        error[i-1]=np.abs((ridge-actual)/actual)
+        if magnitude: error[i-1]=np.abs((ridge-actual)/denom)
+        else: error[i-1] = (ridge-actual)/denom
         
     print("COMPLETE")    
-    np.save("error", error)
+    np.save(f"error_{itr}_CWT_mag{magnitude}", error)
 
